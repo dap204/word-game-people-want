@@ -227,7 +227,9 @@ const handlers = {
     const matched = matchingLetters(currentWord(state), state.puzzle.target);
     feedback = {
       kind: 'good',
-      text: `${currentWord(state).toUpperCase()} forged. ${matched}/${state.puzzle.len} letters match ${state.puzzle.target.toUpperCase()}.`,
+      text: wasHammer
+        ? `${currentWord(state).toUpperCase()} hammer-forged (−25). ${matched}/${state.puzzle.len} letters match ${state.puzzle.target.toUpperCase()}.`
+        : `${currentWord(state).toUpperCase()} forged. ${matched}/${state.puzzle.len} letters match ${state.puzzle.target.toUpperCase()}.`,
     };
     resetDraft();
     render();
@@ -353,13 +355,23 @@ function bindScreenEvents(daily) {
 
 attachKeyboard(handlers);
 
-// Screenshot staging (?shot=title|play|win|howto) drives the real UI into the
-// states captured for the entry; normal play never passes a shot parameter.
+// Screenshot staging (?shot=title|play|win|sprint|howto) drives the real UI into
+// the states captured for the entry; normal play never passes a shot parameter.
 const shot = new URLSearchParams(location.search).get('shot');
 if (shot) {
   applyShotStaging(shot, {
     save,
     startPuzzle,
+    startSprint,
+    forgeWord(word) {
+      // Type the word into the draft and forge it, exactly as Enter would.
+      draft = [...word.toLowerCase()];
+      handlers.forge();
+    },
+    getSprint: () => sprint,
+    setSprintTimeLeft(seconds) {
+      if (sprint) { sprint.timeLeft = seconds; render(); }
+    },
     setScreen(next) { screen = next; render(); },
     getState: () => state,
     setFeedback(next) { feedback = next; },

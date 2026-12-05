@@ -1,8 +1,9 @@
-// WORDFORGE screenshot staging: ?shot=title|play|win|howto drives the real UI into
-// the states captured for the entry screenshots. Everything shown is a genuine render
-// of the game — the play shot applies real moves through the engine, the win shot
-// completes a real puzzle along a legal ladder.
-import { puzzleById, neighboursOf, useQuench } from './engine.js';
+// WORDFORGE screenshot staging: ?shot=title|play|win|sprint|howto drives the real UI
+// into the states captured for the entry screenshots. Everything shown is a genuine
+// render of the game — the play shot applies real moves through the engine (including
+// a real hammer leap), the win shot completes a real puzzle along a legal ladder,
+// and the sprint shot forges through the real sprint flow.
+import { puzzleById, neighboursOf, useQuench, armHammer, matchingLetters, SCORE_HAMMER } from './engine.js';
 
 // Shortest path from `from` to `to` that never steps on a banned word
 // (the engine forbids repeating a word already in the ladder).
@@ -42,19 +43,35 @@ export function applyShotStaging(shot, api) {
     return;
   }
   if (shot === 'play') {
-    // A mid-ladder moment on a Forge puzzle: two legal moves in, hammer armed.
-    const puzzle = puzzleById('forge-1');
+    // A mid-ladder moment on an Anvil puzzle (BEASTS → HORSED, par 7): two
+    // one-letter moves, then a real hammer leap ROASTS → ROUSES that changes
+    // two letters at once — both changed tiles glow in the ladder.
+    const puzzle = puzzleById('anvil-15');
     api.startPuzzle(puzzle, 'forge');
     const state = api.getState();
-    api.tryMove(state, puzzle.path[1]);
-    api.tryMove(state, puzzle.path[2]);
-    state.hammerArmed = true;
+    api.tryMove(state, puzzle.path[1]); // beasts -> boasts
+    api.tryMove(state, puzzle.path[2]); // boasts -> roasts
+    armHammer(state);
+    api.tryMove(state, 'rouses'); // hammer leap: roasts -> rouses
     api.resetDraft();
+    const matched = matchingLetters('rouses', puzzle.target);
     api.setFeedback({
-      kind: 'info',
-      text: `Hammer armed: your next word may change two letters (−25). Shortest finish from here: ${puzzle.par - 2} moves.`,
+      kind: 'good',
+      text: `ROUSES hammer-forged (−${SCORE_HAMMER}). ${matched}/${puzzle.len} letters match ${puzzle.target.toUpperCase()}.`,
     });
     api.render();
+    return;
+  }
+  if (shot === 'sprint') {
+    // Sprint mid-run: forge the first Ember puzzle through the real sprint
+    // flow, step into the next one, and freeze the clock at 47 seconds so
+    // the timer bar, score and solved count all show a run in progress.
+    api.startSprint();
+    const first = api.getState().puzzle;
+    for (let i = 1; i < first.path.length; i++) api.forgeWord(first.path[i]);
+    const next = api.getState().puzzle;
+    api.forgeWord(next.path[1]);
+    api.setSprintTimeLeft(47);
     return;
   }
   if (shot === 'win') {

@@ -1,27 +1,31 @@
 // WORDFORGE rendering: builds every screen as DOM — title, how-to-play, puzzle select,
 // the forge (play), the win screen and the sprint summary. Screenshots of these screens
 // are what the judge sees, so rules, controls and the hammer twist stay on screen.
-import { TIERS, matchingLetters } from './engine.js';
+import { TIERS, PUZZLE_COUNT, matchingLetters } from './engine.js';
 
 export function esc(text) {
   return String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-export function miniWord(word, changedIndex = -1) {
+// Every letter that changed from the previous word lights up — a hammer move
+// changes two letters, and both must glow so the leap reads at a glance.
+export function miniWord(word, changedIndices = []) {
+  const changed = new Set(Array.isArray(changedIndices) ? changedIndices : [changedIndices]);
   const tiles = [...word].map((ch, i) =>
-    `<span class="mini-tile${i === changedIndex ? ' changed' : ''}">${esc(ch.toUpperCase())}</span>`).join('');
+    `<span class="mini-tile${changed.has(i) ? ' changed' : ''}">${esc(ch.toUpperCase())}</span>`).join('');
   return `<span class="mini-word">${tiles}</span>`;
 }
 
-function changedIndexOf(a, b) {
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return i;
-  return -1;
+function changedIndicesOf(a, b) {
+  const out = [];
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) out.push(i);
+  return out;
 }
 
 export function exampleLadder() {
   const words = ['cold', 'cord', 'word', 'ward', 'warm'];
   const parts = words.map((w, i) =>
-    miniWord(w, i === 0 ? -1 : changedIndexOf(words[i - 1], w))).join('<span class="arrow">→</span>');
+    miniWord(w, i === 0 ? [] : changedIndicesOf(words[i - 1], w))).join('<span class="arrow">→</span>');
   return `<div class="example-ladder" aria-label="Example ladder: COLD to CORD to WORD to WARD to WARM">${parts}</div>`;
 }
 
@@ -34,7 +38,7 @@ export function headerHtml(save) {
     </div>
     <div class="chips">
       <span class="chip">🔥 Streak <b>${save.streak}</b></span>
-      <span class="chip">Solved <b>${Object.keys(save.solved).length}/60</b></span>
+      <span class="chip">Solved <b>${Object.keys(save.solved).length}/${PUZZLE_COUNT}</b></span>
       <button class="btn small" id="mute-btn" type="button">${save.muted ? '🔇 Sound off' : '🔊 Sound on'}</button>
     </div>
   </div>`;
@@ -103,14 +107,14 @@ export function titleHtml(save, daily) {
   const dailyDone = save.dailyDone[daily.dateText];
   return `
   <section class="panel">
-    <p class="counts">60 PUZZLES · 3 TIERS · 3 MODES · 4 ACHIEVEMENTS</p>
+    <p class="counts">${PUZZLE_COUNT} PUZZLES · ${TIERS.length} TIERS · 3 MODES · 4 ACHIEVEMENTS</p>
     ${exampleLadder()}
     <p style="text-align:center; color: var(--ink-dim); margin: 4px 0 0;">Change one letter at a time. Every step a real word. Reach the target in as few moves as you can — or spend a hammer to leap two letters at once.</p>
     <div class="mode-grid">
       <button class="btn mode-card" id="mode-forge" type="button">
         <div class="mode-name">⚒ FORGE</div>
-        <div class="mode-desc">The full ladder book: Ember (4 letters), Forge (5) and Anvil (6). Pick any of 60 puzzles, chase 3 stars.</div>
-        <div class="mode-meta">${Object.keys(save.solved).length}/60 SOLVED</div>
+        <div class="mode-desc">The full ladder book: Ember (4 letters), Forge (5) and Anvil (6). Pick any of ${PUZZLE_COUNT} puzzles, chase 3 stars.</div>
+        <div class="mode-meta">${Object.keys(save.solved).length}/${PUZZLE_COUNT} SOLVED</div>
       </button>
       <button class="btn mode-card" id="mode-sprint" type="button">
         <div class="mode-name">⏱ SPRINT</div>
@@ -155,7 +159,7 @@ export function selectHtml(save, tierName, puzzles) {
 
 export function ladderHtml(path, target) {
   const rows = path.map((w, i) => {
-    const changed = i === 0 ? -1 : changedIndexOf(path[i - 1], w);
+    const changed = i === 0 ? [] : changedIndicesOf(path[i - 1], w);
     const label = i === 0 ? 'start' : `move ${i}`;
     return `<div class="ladder-row"><span class="step">${label}</span>${miniWord(w, changed)}</div>`;
   }).join('');
@@ -213,7 +217,7 @@ export function playHtml(view) {
 
 function pathRows(path) {
   return path.map((w, i) => {
-    const changed = i === 0 ? -1 : changedIndexOf(path[i - 1], w);
+    const changed = i === 0 ? [] : changedIndicesOf(path[i - 1], w);
     return `<div class="ladder-row"><span class="step">${i === 0 ? 'start' : i}</span>${miniWord(w, changed)}</div>`;
   }).join('');
 }
@@ -228,9 +232,9 @@ export function winHtml(view) {
     <p class="stars-big">${starText}</p>
     <div class="score-lines">
       <div><span>Base</span><span>${score.base}</span></div>
-      <div><span>Moves ${score.moves} (par ${score.par})</span><span>${score.overParPenalty ? '−' + score.overParPenalty : '±0'}</span></div>
-      <div><span>Hammers used ${score.hammersUsed}</span><span>${score.hammerPenalty ? '−' + score.hammerPenalty : '±0'}</span></div>
-      <div><span>Quenches used ${score.quenchesUsed}</span><span>${score.quenchPenalty ? '−' + score.quenchPenalty : '±0'}</span></div>
+      <div><span>Moves ${score.moves} (par ${score.par})</span><span>${score.overParPenalty ? '−' + score.overParPenalty : '0'}</span></div>
+      <div><span>Hammers used ${score.hammersUsed}</span><span>${score.hammerPenalty ? '−' + score.hammerPenalty : '0'}</span></div>
+      <div><span>Quenches used ${score.quenchesUsed}</span><span>${score.quenchPenalty ? '−' + score.quenchPenalty : '0'}</span></div>
       <div><span>Streak bonus</span><span>+${score.streakBonus}</span></div>
       <div class="total"><span>Total</span><span>${score.total} pts</span></div>
     </div>

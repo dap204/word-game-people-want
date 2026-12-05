@@ -4,6 +4,7 @@
 import { WORDS4, WORDS5, WORDS6 } from './words.js';
 import { PUZZLES } from './puzzles.js';
 
+export const PUZZLE_COUNT = PUZZLES.length; // 60 puzzles: 20 per tier (Ember, Forge, Anvil)
 export const HAMMERS_PER_PUZZLE = 3;
 export const QUENCHES_PER_PUZZLE = 2;
 export const SCORE_BASE = 100;
