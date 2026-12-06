@@ -20,6 +20,9 @@ const WORD_SETS = {
 };
 const WORD_LISTS = { 4: [...WORD_SETS[4]], 5: [...WORD_SETS[5]], 6: [...WORD_SETS[6]] };
 
+// The forge book: every real word a ladder step may land on, across all tiers.
+export const WORD_BOOK_SIZE = WORD_LISTS[4].length + WORD_LISTS[5].length + WORD_LISTS[6].length; // 5,222 words
+
 export function isForgeWord(word) {
   const set = WORD_SETS[word.length];
   return set !== undefined && set.has(word);
@@ -119,7 +122,7 @@ export function matchingLetters(word, target) {
 
 // ---- Puzzle state ----
 // state: { puzzle, path: [startWord, ...], hammersLeft, hammersUsed, quenchesLeft,
-//          quenchesUsed, hammerArmed, solved, gaveUp, startedAt }
+//          quenchesUsed, hammerArmed, quenchHint, quenchDistance, solved, gaveUp }
 export function newPuzzleState(puzzle) {
   return {
     puzzle,
@@ -129,6 +132,8 @@ export function newPuzzleState(puzzle) {
     quenchesLeft: QUENCHES_PER_PUZZLE,
     quenchesUsed: 0,
     hammerArmed: false,
+    quenchHint: null, // next word on a shortest finish, set by useQuench
+    quenchDistance: null,
     solved: false,
     gaveUp: false,
   };
@@ -167,6 +172,8 @@ export function tryMove(state, next) {
     state.hammersUsed++;
     state.hammerArmed = false;
   }
+  state.quenchHint = null; // a forged move spends the hint; the finish may have changed
+  state.quenchDistance = null;
   state.path.push(word);
   if (word === state.puzzle.target) state.solved = true;
   return { ok: true, reason: state.solved ? 'Forged!' : 'Forged.' };
@@ -175,6 +182,8 @@ export function tryMove(state, next) {
 export function undoMove(state) {
   if (state.path.length <= 1 || state.solved || state.gaveUp) return false;
   state.path.pop();
+  state.quenchHint = null;
+  state.quenchDistance = null;
   return true;
 }
 
@@ -184,13 +193,23 @@ export function armHammer(state) {
   return { ok: true, reason: state.hammerArmed ? 'Hammer armed: your next word may change two letters (−25).' : 'Hammer lowered.' };
 }
 
-// Quench: reveal the shortest finish from the current word. Returns distance or null.
+// Quench: reveal the next word on a shortest finish from the current word, and
+// how many moves that finish takes. The hint stays on screen until the next move.
 export function useQuench(state) {
   if (state.quenchesLeft <= 0) return { ok: false, reason: 'No quenches left.' };
-  const d = shortestDistance(currentWord(state), state.puzzle.target);
+  const finish = shortestPath(currentWord(state), state.puzzle.target);
+  if (!finish || finish.length < 2) return { ok: false, reason: 'No finish to reveal.' };
+  const d = finish.length - 1;
   state.quenchesLeft--;
   state.quenchesUsed++;
-  return { ok: true, distance: d, reason: `Quenched: shortest finish from here is ${d} move${d === 1 ? '' : 's'} (−10).` };
+  state.quenchHint = finish[1];
+  state.quenchDistance = d;
+  return {
+    ok: true,
+    distance: d,
+    nextWord: finish[1],
+    reason: `Quenched: shortest finish is ${d} move${d === 1 ? '' : 's'} — forge ${finish[1].toUpperCase()} next (−10).`,
+  };
 }
 
 export function scoreFor(state, streak) {

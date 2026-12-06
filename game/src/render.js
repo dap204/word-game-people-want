@@ -1,7 +1,7 @@
 // WORDFORGE rendering: builds every screen as DOM — title, how-to-play, puzzle select,
 // the forge (play), the win screen and the sprint summary. Screenshots of these screens
 // are what the judge sees, so rules, controls and the hammer twist stay on screen.
-import { TIERS, PUZZLE_COUNT, matchingLetters } from './engine.js';
+import { TIERS, PUZZLE_COUNT, WORD_BOOK_SIZE, matchingLetters } from './engine.js';
 
 export function esc(text) {
   return String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -51,25 +51,24 @@ export function howToHtml() {
     <div class="howto-grid">
       <div>
         <h3>THE FORGE</h3>
-        <p>Turn the <b>start word</b> into the <b>target word</b> by changing <b>exactly one letter</b> at a time. Every step must be a real word from the forge book — no skipping, no gibberish.</p>
-        <p>Example: <b>COLD → CORD → WORD → WARD → WARM</b> in 4 moves.</p>
-        <p><b>Par</b> is the shortest possible ladder. Match it for 3 stars ★★★.</p>
+        <p>Turn the <b>start word</b> into the <b>target word</b>, one letter at a time. Every step a real word from the ${WORD_BOOK_SIZE.toLocaleString('en-US')}-word forge book.</p>
+        <p><b>COLD → CORD → WORD → WARD → WARM</b> in 4 moves. <b>Par</b> is the shortest ladder — match it for 3 stars ★★★.</p>
       </div>
       <div>
         <h3>THE TWIST: HAMMER &amp; QUENCH</h3>
         <ul>
-          <li><b>🔨 Hammer ×3</b> — arm it, then change <b>two letters at once</b>. Powerful, but −25 points each.</li>
-          <li><b>💧 Quench ×2</b> — reveals the shortest finish from your current word. −10 points.</li>
-          <li><b>Undo</b> is free. <b>Give up</b> shows the shortest ladder and ends your streak.</li>
+          <li><b>🔨 Hammer ×3</b> — arm it, then change <b>two letters at once</b>. −25 points.</li>
+          <li><b>💧 Quench ×2</b> — reveals the next word on the shortest finish. −10 points.</li>
+          <li><b>Undo</b> is free. <b>Give up</b> shows the shortest ladder, ends your streak.</li>
         </ul>
       </div>
       <div>
         <h3>CONTROLS</h3>
         <ul>
-          <li>Type letters to edit the glowing tile; click any tile to select it.</li>
-          <li><kbd>←</kbd><kbd>→</kbd> move tile · <kbd>Enter</kbd> forge the word · <kbd>Backspace</kbd> step back</li>
-          <li><kbd>Alt</kbd>+<kbd>H</kbd> hammer · <kbd>Alt</kbd>+<kbd>Q</kbd> quench · <kbd>Alt</kbd>+<kbd>U</kbd> undo · <kbd>Esc</kbd> menu</li>
-          <li>Mouse &amp; touch: tap tiles, then tap letters on the pad.</li>
+          <li>Type to edit the glowing tile; click a tile to select it.</li>
+          <li><kbd>Enter</kbd> forge · <kbd>←</kbd><kbd>→</kbd> move tile · <kbd>Backspace</kbd> step back</li>
+          <li><kbd>Alt</kbd>+<kbd>H</kbd> hammer · <kbd>Alt</kbd>+<kbd>Q</kbd> quench · <kbd>Alt</kbd>+<kbd>U</kbd> undo</li>
+          <li>Mouse &amp; touch: tap tiles, then tap the letter pad.</li>
         </ul>
       </div>
       <div>
@@ -113,7 +112,7 @@ export function titleHtml(save, daily) {
     <div class="mode-grid">
       <button class="btn mode-card" id="mode-forge" type="button">
         <div class="mode-name">⚒ FORGE</div>
-        <div class="mode-desc">The full ladder book: Ember (4 letters), Forge (5) and Anvil (6). Pick any of ${PUZZLE_COUNT} puzzles, chase 3 stars.</div>
+        <div class="mode-desc">Ember (4 letters), Forge (5), Anvil (6). Pick any of ${PUZZLE_COUNT} puzzles, chase 3 stars.</div>
         <div class="mode-meta">${Object.keys(save.solved).length}/${PUZZLE_COUNT} SOLVED</div>
       </button>
       <button class="btn mode-card" id="mode-sprint" type="button">
@@ -201,8 +200,9 @@ export function playHtml(view) {
       <span class="chip">💧 Quenches <b>${state.quenchesLeft}</b></span>
     </div>
     ${sprintBar}
-    <div class="tiles">${tiles}</div>
+    <div class="tiles${state.hammerArmed ? ' hammer-armed' : ''}">${tiles}</div>
     <p class="feedback ${feedback.kind}">${esc(feedback.text)}</p>
+    ${state.quenchHint ? `<p class="quench-hint">💧 Quench hint: forge <b>${esc(state.quenchHint.toUpperCase())}</b> next — shortest finish from here: ${state.quenchDistance} move${state.quenchDistance === 1 ? '' : 's'}.</p>` : ''}
     <div class="controls">
       <button class="btn primary" id="forge-btn" type="button">⚒ Forge it (Enter)</button>
       <button class="btn${state.hammerArmed ? ' armed' : ''}" id="hammer-btn" type="button" ${state.hammersLeft <= 0 ? 'disabled' : ''}>🔨 Hammer (Alt+H) ×${state.hammersLeft}</button>

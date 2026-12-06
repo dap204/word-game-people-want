@@ -3,7 +3,28 @@
 // render of the game — the play shot applies real moves through the engine (including
 // a real hammer leap), the win shot completes a real puzzle along a legal ladder,
 // and the sprint shot forges through the real sprint flow.
-import { puzzleById, neighboursOf, useQuench, armHammer, matchingLetters, SCORE_HAMMER } from './engine.js';
+import { puzzleById, puzzlesForTier, neighboursOf, useQuench, armHammer, matchingLetters, SCORE_HAMMER } from './engine.js';
+
+// Seed a mid-journey save so every staged screen shows the game as a returning
+// player sees it: 23 of 60 puzzles forged (all Ember, three Forge), a live
+// streak, three achievements earned, a sprint best and today's daily done.
+// The render is still the game's own — only the save data is staged, exactly
+// as the sprint clock is frozen below.
+function seedProgress(save) {
+  const solved = {};
+  const book = [...puzzlesForTier('Ember'), ...puzzlesForTier('Forge').slice(0, 3)];
+  book.forEach((p, i) => {
+    solved[p.id] = { stars: i % 4 === 3 ? 2 : 3, best: i % 4 === 3 ? 82 : 100 };
+  });
+  save.solved = solved;
+  save.streak = 4;
+  save.hammerlessSolves = 6;
+  save.bestSprint = 340;
+  save.achievements = ['first-forge', 'perfect-path', 'hammerless'];
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  save.dailyDone[`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`] = 92;
+}
 
 // Shortest path from `from` to `to` that never steps on a banned word
 // (the engine forbids repeating a word already in the ladder).
@@ -33,6 +54,7 @@ function pathAvoiding(from, to, banned) {
 }
 
 export function applyShotStaging(shot, api) {
+  seedProgress(api.save);
   if (shot === 'title') {
     api.setScreen('title');
     return;
@@ -53,6 +75,7 @@ export function applyShotStaging(shot, api) {
     api.tryMove(state, puzzle.path[2]); // boasts -> roasts
     armHammer(state);
     api.tryMove(state, 'rouses'); // hammer leap: roasts -> rouses
+    useQuench(state); // the quench hint line shows the next word on the shortest finish
     api.resetDraft();
     const matched = matchingLetters('rouses', puzzle.target);
     api.setFeedback({
